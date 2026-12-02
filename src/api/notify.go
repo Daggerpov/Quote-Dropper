@@ -12,20 +12,15 @@ import (
 	"time"
 )
 
-var resendURL = "https://api.resend.com/emails"
-
-// notifyNewFeedback emails FEEDBACK_NOTIFY_EMAIL about a new submission through Resend's HTTPS API
-// (Railway blocks outbound SMTP). It does nothing unless RESEND_API_KEY and FEEDBACK_NOTIFY_EMAIL are set.
+// notifyNewFeedback emails Daniel about a new submission through a Google Apps Script relay that sends from his own
+// Gmail to himself (Railway blocks outbound SMTP, and alerts must not come from another product's domain).
+// It does nothing unless MAIL_RELAY_URL and MAIL_RELAY_SECRET are both set.
 // Call it in a goroutine so a slow or failed send never delays the user.
 func notifyNewFeedback(id int, feedbackType, name, content string, hasImage bool) {
-	apiKey := os.Getenv("RESEND_API_KEY")
-	to := os.Getenv("FEEDBACK_NOTIFY_EMAIL")
-	if apiKey == "" || to == "" {
+	relayURL := os.Getenv("MAIL_RELAY_URL")
+	secret := os.Getenv("MAIL_RELAY_SECRET")
+	if relayURL == "" || secret == "" {
 		return
-	}
-	from := os.Getenv("RESEND_FROM")
-	if from == "" {
-		from = "Quote Droplet <noreply@getspawn.com>"
 	}
 	if name == "" {
 		name = "Anonymous"
@@ -43,19 +38,19 @@ func notifyNewFeedback(id int, feedbackType, name, content string, hasImage bool
 	}
 	body += fmt.Sprintf("<p style=\"color:#888\">Feedback ID %d</p>", id)
 
-	payload, _ := json.Marshal(map[string]any{
-		"from":    from,
-		"to":      []string{to},
+	payload, _ := json.Marshal(map[string]string{
+		"secret":  secret,
 		"subject": fmt.Sprintf("Quote Droplet feedback (%s): %s", feedbackType, preview),
 		"html":    body,
+		"name":    "Quote Droplet",
 	})
-	req, err := http.NewRequest(http.MethodPost, resendURL, bytes.NewReader(payload))
+	req, err := http.NewRequest(http.MethodPost, relayURL, bytes.NewReader(payload))
 	if err != nil {
 		log.Println("Feedback email failed:", err)
 		return
 	}
-	req.Header.Set("Authorization", "Bearer "+apiKey)
 	req.Header.Set("Content-Type", "application/json")
+	// Apps Script answers /exec with a 302 to googleusercontent.com; the default client follows it.
 	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
 	if err != nil {
 		log.Println("Feedback email failed:", err)

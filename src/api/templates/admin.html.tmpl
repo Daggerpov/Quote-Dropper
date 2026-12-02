@@ -39,7 +39,14 @@
             color: var(--text);
         }
         button.approve { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-        button.dismiss, button.dismiss-all, .feedback-header button { color: var(--err-text); }
+        button.dismiss, button.dismiss-all, .feedback-header button.delete { color: var(--err-text); }
+        .feedback-header .feedback-actions { display: flex; gap: 8px; }
+        .feedback-header button.resolve { color: var(--accent); }
+        .feedback-status { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin-left: 8px; color: var(--muted); }
+        .feedback-status.resolved { color: var(--accent); }
+        .feedback-resolution { color: var(--muted); font-size: 0.85rem; margin-top: 8px; font-style: italic; }
+        li.feedback-resolved { opacity: 0.7; }
+        .feedback-filter { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; color: var(--muted); font-size: 0.85rem; }
         button:hover { opacity: 0.88; }
         .feedback-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
         .feedback-type { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
@@ -247,6 +254,8 @@
         function loadFeedback(forceReload = false) {
             const feedbackList = document.getElementById('feedback-list');
             
+            const statusFilter = document.getElementById('feedback-status-filter').value;
+
             // Check if feedback is already loaded
             if (feedbackList.querySelector('ul') && !forceReload) {
                 return;
@@ -256,7 +265,7 @@
             feedbackList.innerHTML = '<div class="empty-message">Loading feedback submissions...</div>';
 
             // Fetch feedback items from the server
-            fetch('/admin/feedback')
+            fetch('/admin/feedback?status=' + encodeURIComponent(statusFilter))
                 .then(response => {
                     if (response.ok) {
                         return response.json();
@@ -277,6 +286,8 @@
                     
                     data.forEach(item => {
                         const li = document.createElement('li');
+                        const resolved = item.status === 'resolved';
+                        if (resolved) li.classList.add('feedback-resolved');
                         
                         // Determine type class
                         let typeClass = 'type-general';
@@ -290,8 +301,16 @@
                         // Create feedback item HTML
                         li.innerHTML = `
                             <div class="feedback-header">
-                                <span class="feedback-type ${typeClass}">${capitalizeFirstLetter(item.type)}</span>
-                                <button onclick="deleteFeedback(${item.id})">Delete</button>
+                                <span>
+                                    <span class="feedback-type ${typeClass}">${capitalizeFirstLetter(item.type)}</span>
+                                    <span class="feedback-status ${resolved ? 'resolved' : ''}">#${item.id} · ${resolved ? 'Resolved' : 'Open'}</span>
+                                </span>
+                                <span class="feedback-actions">
+                                    ${resolved
+                                        ? `<button class="reopen" onclick="reopenFeedback(${item.id})">Reopen</button>`
+                                        : `<button class="resolve" onclick="resolveFeedback(${item.id})">Resolve</button>`}
+                                    <button class="delete" onclick="deleteFeedback(${item.id})">Delete</button>
+                                </span>
                             </div>
                             <div class="feedback-meta">
                                 Submitted: ${formattedDate}
@@ -299,6 +318,7 @@
                             </div>
                             <div class="feedback-content">${escapeHTML(item.content)}</div>
                             ${item.image_path ? `<img src="/${item.image_path}" alt="Feedback image" class="feedback-image">` : ''}
+                            ${resolved ? `<div class="feedback-resolution">Resolved ${item.resolved_at ? new Date(item.resolved_at).toLocaleString() : ''}${item.resolution_note ? ': ' + escapeHTML(item.resolution_note) : ''}</div>` : ''}
                         `;
                         
                         feedbackItems.appendChild(li);
@@ -330,6 +350,24 @@
                     alert('Error deleting feedback');
                 });
             }
+        }
+
+        function resolveFeedback(id) {
+            const note = prompt('Resolution note (optional):', '');
+            if (note === null) return;
+            fetch(`/admin/feedback/${id}/resolve`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ note: note })
+            })
+            .then(response => response.ok ? loadFeedback(true) : alert('Failed to resolve feedback'))
+            .catch(() => alert('Error resolving feedback'));
+        }
+
+        function reopenFeedback(id) {
+            fetch(`/admin/feedback/${id}/reopen`, { method: 'POST' })
+            .then(response => response.ok ? loadFeedback(true) : alert('Failed to reopen feedback'))
+            .catch(() => alert('Error reopening feedback'));
         }
 
         // Helper function to capitalize first letter
@@ -437,6 +475,13 @@
 
         <!-- Feedback Management Tab -->
         <div id="feedback-tab" class="tab-content">
+            <label class="feedback-filter">Show
+                <select id="feedback-status-filter" onchange="loadFeedback(true)">
+                    <option value="open" selected>Open</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="all">All</option>
+                </select>
+            </label>
             <div id="feedback-list">
                 <!-- Feedback items will be loaded here -->
                 <div class="empty-message">Loading feedback submissions...</div>

@@ -8,26 +8,28 @@ import (
 	"testing"
 )
 
-func TestNotifyNewFeedbackSendsEscapedEmail(t *testing.T) {
+func TestNotifyNewFeedbackPostsEscapedEmailToRelay(t *testing.T) {
 	var got map[string]any
-	var auth string
+	var contentType string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		auth = r.Header.Get("Authorization")
+		contentType = r.Header.Get("Content-Type")
 		_ = json.NewDecoder(r.Body).Decode(&got)
-		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
 	}))
 	defer srv.Close()
-	resendURL = srv.URL
-	t.Setenv("RESEND_API_KEY", "re_test")
-	t.Setenv("FEEDBACK_NOTIFY_EMAIL", "owner@example.com")
+	t.Setenv("MAIL_RELAY_URL", srv.URL)
+	t.Setenv("MAIL_RELAY_SECRET", "s3cret")
 
 	notifyNewFeedback(7, "bug", "", "Widget <script>breaks</script>", true)
 
-	if auth != "Bearer re_test" {
-		t.Fatalf("auth header = %q", auth)
+	if contentType != "application/json" {
+		t.Fatalf("content type = %q", contentType)
 	}
-	if to := got["to"].([]any)[0]; to != "owner@example.com" {
-		t.Fatalf("to = %v", to)
+	if got["secret"] != "s3cret" || got["name"] != "Quote Droplet" {
+		t.Fatalf("secret/name = %v / %v", got["secret"], got["name"])
+	}
+	if _, ok := got["to"]; ok {
+		t.Fatal("relay payload must not choose a recipient")
 	}
 	if s := got["subject"].(string); !strings.Contains(s, "bug") || !strings.Contains(s, "Widget") {
 		t.Fatalf("subject = %q", s)
@@ -38,15 +40,37 @@ func TestNotifyNewFeedbackSendsEscapedEmail(t *testing.T) {
 	}
 }
 
+func TestNotifyNewFeedbackFollowsRelayRedirect(t *testing.T) {
+	final := false
+	dest := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		final = true
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer dest.Close()
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, dest.URL, http.StatusFound)
+	}))
+	defer relay.Close()
+	t.Setenv("MAIL_RELAY_URL", relay.URL)
+	t.Setenv("MAIL_RELAY_SECRET", "s3cret")
+
+	notifyNewFeedback(2, "general", "Sam", "hi", false)
+
+	if !final {
+		t.Fatal("did not follow the relay's redirect")
+	}
+}
+
 func TestNotifyNewFeedbackDisabledWithoutConfig(t *testing.T) {
 	called := false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true }))
 	defer srv.Close()
-	resendURL = srv.URL
-	t.Setenv("RESEND_API_KEY", "")
-	t.Setenv("FEEDBACK_NOTIFY_EMAIL", "")
-	notifyNewFeedback(1, "general", "x", "y", false)
+	for _, env := range [][2]string{{"", ""}, {srv.URL, ""}, {"", "s3cret"}} {
+		t.Setenv("MAIL_RELAY_URL", env[0])
+		t.Setenv("MAIL_RELAY_SECRET", env[1])
+		notifyNewFeedback(1, "general", "x", "y", false)
+	}
 	if called {
-		t.Fatal("sent an email with no config")
+		t.Fatal("sent an email without both MAIL_RELAY_URL and MAIL_RELAY_SECRET")
 	}
 }

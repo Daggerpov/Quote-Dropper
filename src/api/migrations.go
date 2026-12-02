@@ -107,6 +107,17 @@ func getMigrations() []Migration {
 				WHERE approved = true AND approved_at IS NULL AND updated_at IS NOT NULL
 			`,
 		},
+		{
+			ID:          7,
+			Name:        "007_add_resolution_to_feedback",
+			Description: "Track whether each feedback submission has been handled (status open/resolved, when, and a note)",
+			SQL: `
+				ALTER TABLE feedback
+				ADD COLUMN IF NOT EXISTS status VARCHAR(12) NOT NULL DEFAULT 'open',
+				ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMP NULL,
+				ADD COLUMN IF NOT EXISTS resolution_note TEXT NULL
+			`,
+		},
 	}
 }
 
