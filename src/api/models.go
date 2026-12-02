@@ -45,4 +45,8 @@ type feedback struct {
 	Content   string    `json:"content"`    // Feedback content
 	ImagePath string    `json:"image_path"` // Path to uploaded image, if any
 	CreatedAt time.Time `json:"created_at"` // Timestamp
+
+	Status         string     `json:"status"`          // open, resolved
+	ResolvedAt     *time.Time `json:"resolved_at"`     // When it was marked resolved (null while open)
+	ResolutionNote *string    `json:"resolution_note"` // What was done about it (null if none)
 }

@@ -42,6 +42,8 @@ func AdminRoutes(r *gin.Engine, db *sql.DB) {
 		// Feedback management
 		admin.GET("/feedback", handleViewFeedback(db))
 		admin.DELETE("/feedback/:id", handleDeleteFeedback(db))
+		admin.POST("/feedback/:id/resolve", handleResolveFeedback(db))
+		admin.POST("/feedback/:id/reopen", handleReopenFeedback(db))
 
 		// Migration status
 		admin.GET("/migrations", handleViewMigrations(db))
@@ -270,10 +272,30 @@ func handleEditQuote(db *sql.DB) gin.HandlerFunc {
 	}
 }
 
-// handleViewFeedback creates a handler for viewing feedback
+// feedbackStatusFilter maps the ?status= query value to a WHERE clause. Unknown or empty values mean "all",
+// which keeps the endpoint backward compatible with callers that never pass it.
+func feedbackStatusFilter(status string) (where string, ok bool) {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "", "all":
+		return "", true
+	case "open":
+		return " WHERE status = 'open'", true
+	case "resolved":
+		return " WHERE status = 'resolved'", true
+	default:
+		return "", false
+	}
+}
+
+// handleViewFeedback creates a handler for viewing feedback. Optional ?status=open|resolved|all (default all).
 func handleViewFeedback(db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		rows, err := db.Query("SELECT id, type, name, content, image_path, created_at FROM feedback ORDER BY created_at DESC")
+		where, ok := feedbackStatusFilter(c.Query("status"))
+		if !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "status must be open, resolved or all"})
+			return
+		}
+		rows, err := db.Query("SELECT id, type, name, content, image_path, created_at, status, resolved_at, resolution_note FROM feedback" + where + " ORDER BY created_at DESC")
 		if err != nil {
 			log.Println("Error fetching feedback:", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch feedback"})
@@ -285,17 +307,22 @@ func handleViewFeedback(db *sql.DB) gin.HandlerFunc {
 
 		for rows.Next() {
 			var f feedback
-			var name sql.NullString
-			if err := rows.Scan(&f.ID, &f.Type, &name, &f.Content, &f.ImagePath, &f.CreatedAt); err != nil {
+			var name, imagePath, note sql.NullString
+			var resolvedAt sql.NullTime
+			if err := rows.Scan(&f.ID, &f.Type, &name, &f.Content, &imagePath, &f.CreatedAt, &f.Status, &resolvedAt, &note); err != nil {
 				log.Println("Error scanning feedback row:", err)
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to process feedback data"})
 				return
 			}
-
-			if name.Valid {
-				f.Name = name.String
-			} else {
-				f.Name = ""
+			f.Name = name.String
+			f.ImagePath = imagePath.String
+			if resolvedAt.Valid {
+				t := resolvedAt.Time
+				f.ResolvedAt = &t
+			}
+			if note.Valid {
+				n := note.String
+				f.ResolutionNote = &n
 			}
 
 			feedbackItems = append(feedbackItems, f)
@@ -308,6 +335,63 @@ func handleViewFeedback(db *sql.DB) gin.HandlerFunc {
 		}
 
 		c.JSON(http.StatusOK, feedbackItems)
+	}
+}
+
+// handleResolveFeedback marks a submission resolved. Optional JSON body {"note": "..."}.
+func handleResolveFeedback(db *sql.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, err := strconv.Atoi(c.Param("id"))
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"message": "Invalid feedback ID."})
+			return
+		}
+		var body struct {
+			Note string `json:"note"`
+		}
+		if c.Request.ContentLength != 0 {
+			if err := c.ShouldBindJSON(&body); err != nil {
+				c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"message": "Body must be JSON like {\"note\": \"...\"}."})
+				return
+			}
+		}
+		var note any
+		if n := strings.TrimSpace(body.Note); n != "" {
+			note = n
+		}
+		res, err := db.Exec("UPDATE feedback SET status = 'resolved', resolved_at = NOW(), resolution_note = $2 WHERE id = $1", id, note)
+		if err != nil {
+			log.Println("Error resolving feedback:", err)
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"message": "Failed to resolve feedback."})
+			return
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"message": "Feedback not found."})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"id": id, "status": "resolved", "resolution_note": note})
+	}
+}
+
+// handleReopenFeedback puts a resolved submission back to open and clears its resolution.
+func handleReopenFeedback(db *sql.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		id, err := strconv.Atoi(c.Param("id"))
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"message": "Invalid feedback ID."})
+			return
+		}
+		res, err := db.Exec("UPDATE feedback SET status = 'open', resolved_at = NULL, resolution_note = NULL WHERE id = $1", id)
+		if err != nil {
+			log.Println("Error reopening feedback:", err)
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"message": "Failed to reopen feedback."})
+			return
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"message": "Feedback not found."})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"id": id, "status": "open"})
 	}
 }
 
