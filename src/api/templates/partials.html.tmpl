@@ -5,7 +5,7 @@
     <meta name="theme-color" content="#F6F0E6" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#2F241E" media="(prefers-color-scheme: dark)">
     <link rel="icon" type="image/png" href="/templates/images/small-droplet-icon.png">
-    <link rel="stylesheet" href="/assets/site.css?v=2">
+    <link rel="stylesheet" href="/assets/site.css?v=3">
 {{end}}
 
 {{define "header"}}
@@ -16,7 +16,6 @@
             <a href="/quotes" {{if eq . "quotes"}}aria-current="page"{{end}}>Quotes</a>
             <a href="/submit-quote" {{if eq . "submit"}}aria-current="page"{{end}}>Submit</a>
             <a href="/submit-feedback" {{if eq . "feedback"}}aria-current="page"{{end}}>Feedback</a>
-            <a href="/#api" {{if eq . "api"}}aria-current="page"{{end}}>API</a>
         </nav>
     </div>
 </header>
