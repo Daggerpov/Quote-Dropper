@@ -3,7 +3,7 @@
 <head>
     {{template "head"}}
     <title>Quote Dropper</title>
-    <meta name="description" content="The quote collection and public API behind the Quote Droplet apps.">
+    <meta name="description" content="The quote collection behind the Quote Droplet apps.">
 </head>
 <body>
     {{template "header" "home"}}
@@ -44,21 +44,6 @@
                 </div>
             </section>
 
-            <section class="block" id="api">
-                <h2 class="section-title">API</h2>
-                <p class="section-sub">Free and public, JSON by default. Base URL <code>https://quotedropper.up.railway.app</code>. Limited to 60 requests a minute.</p>
-                <div class="endpoints">
-                    <div class="endpoint"><span class="method">GET</span><a class="path" href="/quotes">/quotes</a><span class="desc">Approved quotes. Filter with <code>classification</code>, <code>author</code>, <code>maxLength</code> or <code>search</code>.</span></div>
-                    <div class="endpoint"><span class="method">GET</span><a class="path" href="/quotes/random">/quotes/random</a><span class="desc">One random quote. Takes <code>classification</code> and <code>maxLength</code>.</span></div>
-                    <div class="endpoint"><span class="method">GET</span><a class="path" href="/quotes/recent">/quotes/recent</a><span class="desc">Newest approved quotes. <code>limit</code> up to 10.</span></div>
-                    <div class="endpoint"><span class="method">GET</span><a class="path" href="/quotes/top">/quotes/top</a><span class="desc">Most liked quotes. Optional <code>category</code>.</span></div>
-                    <div class="endpoint"><span class="method">GET</span><span class="path">/quotes/:id</span><span class="desc">A single quote by ID.</span></div>
-                    <div class="endpoint"><span class="method">GET</span><a class="path" href="/quotes/count">/quotes/count</a><span class="desc">How many quotes there are. Optional <code>category</code>.</span></div>
-                    <div class="endpoint"><span class="method">GET</span><a class="path" href="/categories">/categories</a><span class="desc">Every category in use.</span></div>
-                    <div class="endpoint"><span class="method">POST</span><span class="path">/quotes</span><span class="desc">Submit a quote for review: <code>text</code>, <code>author</code>, <code>classification</code>.</span></div>
-                    <div class="endpoint"><span class="method">POST</span><span class="path">/quotes/:id/like</span><span class="desc">Like a quote. <code>DELETE</code> the same path to unlike.</span></div>
-                </div>
-            </section>
 
             <section class="block">
                 <h2 class="section-title">The apps</h2>
@@ -74,7 +59,7 @@
                     </a>
                     <a class="app" href="https://github.com/Daggerpov/Quote-Droplet-iOS">
                         <p class="app-name">Source code</p>
-                        <p class="app-desc">The iOS, Mac and API code is all open on GitHub.</p>
+                        <p class="app-desc">The iOS, Mac and Android code is all on GitHub.</p>
                     </a>
                 </div>
             </section>
