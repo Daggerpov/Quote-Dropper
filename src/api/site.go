@@ -852,6 +852,17 @@ func registerSiteRoutes(r *gin.Engine, s *siteCache) {
 	get("/sitemap.xml", s.pageHandler("/sitemap.xml"))
 	get("/llms.txt", s.pageHandler("/llms.txt"))
 	get("/robots.txt", s.robotsHandler())
+	// Search engine ownership files (Google Search Console).
+	for name, body := range siteVerificationFiles {
+		body := body
+		get("/"+name, func(c *gin.Context) { c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(body)) })
+	}
+}
+
+// siteVerificationFiles are the files search engines fetch to confirm Daniel owns
+// the site. Keep them: removing one un-verifies the property.
+var siteVerificationFiles = map[string]string{
+	"google141d869a0c5f2030.html": "google-site-verification: google141d869a0c5f2030.html",
 }
 
 func newSiteCache(db *sql.DB, tmpl *template.Template) *siteCache {
