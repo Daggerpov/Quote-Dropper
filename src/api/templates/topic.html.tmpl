@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {{template "head"}}
+    {{template "seo" .Meta}}
+</head>
+<body>
+    {{template "header" .Nav}}
+
+    <main class="wrap">
+        <div class="page-head">
+            {{template "crumbs" .Crumbs}}
+            <h1 class="page-title">{{.H1}}</h1>
+            <p class="lede">{{.Intro}}</p>
+        </div>
+
+        {{template "cta" .CTATop}}
+
+        {{if .Quotes}}
+        <div class="quote-list">
+            {{range .Quotes}}
+            <article class="quote-item">
+                <blockquote>&ldquo;{{.Text}}&rdquo;</blockquote>
+                {{if or .Author .TopicLabel}}
+                <p class="quote-meta">
+                    {{if .Author}}<cite class="author">{{if .AuthorHref}}<a href="{{.AuthorHref}}">{{.Author}}</a>{{else}}{{.Author}}{{end}}</cite>{{end}}
+                    {{if .TopicLabel}}<a href="{{.TopicHref}}">{{.TopicLabel}}</a>{{end}}
+                </p>
+                {{end}}
+            </article>
+            {{end}}
+        </div>
+        {{else}}
+        <div class="empty">
+            <h2>No quotes here yet</h2>
+            <p>Check back soon, or <a href="/topics">browse other topics</a>.</p>
+        </div>
+        {{end}}
+
+        {{template "cta" .CTABottom}}
+
+        {{if .Related}}
+        <section class="block">
+            <h2 class="section-title">{{.RelatedHeading}}</h2>
+            <div class="chips">
+                {{range .Related}}<a class="chip" href="{{.Href}}">{{.Label}}</a>{{end}}
+            </div>
+        </section>
+        {{end}}
+    </main>
+
+    {{template "footer"}}
+</body>
+</html>

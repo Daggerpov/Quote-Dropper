@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {{template "head"}}
+    {{template "seo" .Meta}}
+</head>
+<body>
+    {{template "header" .Nav}}
+
+    <main class="wrap">
+        <div class="empty">
+            <h1 class="page-title">Page not found</h1>
+            <p>That page does not exist. Try one of the topics below, or go back to the <a href="/">home page</a>.</p>
+            <div class="chips" style="justify-content:center">
+                {{range .Topics}}<a class="chip" href="{{.Href}}">{{.Label}}</a>{{end}}
+            </div>
+        </div>
+    </main>
+
+    {{template "footer"}}
+</body>
+</html>

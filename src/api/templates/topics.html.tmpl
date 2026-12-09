@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {{template "head"}}
+    {{template "seo" .Meta}}
+</head>
+<body>
+    {{template "header" .Nav}}
+
+    <main class="wrap">
+        <div class="page-head">
+            {{template "crumbs" .Crumbs}}
+            <h1 class="page-title">{{.H1}}</h1>
+            <p class="lede">{{.Intro}}</p>
+        </div>
+
+        {{template "cta" .CTATop}}
+
+        <section class="block">
+            <h2 class="section-title">Topics</h2>
+            <ul class="link-grid">
+                {{range .Topics}}
+                <li><a href="{{.Href}}"><span class="link-title">{{.Label}}</span><span class="link-count">{{.Count}} quotes</span></a></li>
+                {{end}}
+            </ul>
+        </section>
+
+        {{if .Related}}
+        <section class="block">
+            <h2 class="section-title">{{.RelatedHeading}}</h2>
+            <div class="chips">
+                {{range .Related}}<a class="chip" href="{{.Href}}">{{.Label}}</a>{{end}}
+            </div>
+        </section>
+        {{end}}
+
+        {{template "cta" .CTABottom}}
+    </main>
+
+    {{template "footer"}}
+</body>
+</html>

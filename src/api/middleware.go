@@ -57,6 +57,14 @@ func (rl *RateLimiter) Allow(ip string) bool {
 // RateLimitMiddleware is a Gin middleware that implements rate limiting
 func RateLimitMiddleware(rl *RateLimiter) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// The public website and its static files are served from memory and must
+		// stay reachable for search and AI crawlers, so they skip the API's limit
+		// (and do not count against it).
+		if isPublicSitePath(c.Request.Method, c.Request.URL.Path) {
+			c.Next()
+			return
+		}
+
 		// Get client IP
 		ip, _, err := net.SplitHostPort(c.Request.RemoteAddr)
 		if err != nil {

@@ -119,13 +119,9 @@ func main() {
 	SetupFeedbackRoutes(r, db)
 	AdminRoutes(r, db)
 
-	// Home route
-	r.GET("/", func(c *gin.Context) {
-		data := map[string]string{
-			"Region": os.Getenv("FLY_REGION"),
-		}
-		c.HTML(http.StatusOK, "index.html.tmpl", data)
-	})
+	// Public website: home page, topic and author pages, sitemap.xml, robots.txt
+	// and llms.txt. Rendered from the database, cached in memory.
+	SetupSiteRoutes(r, db, t)
 
 	// Start the server
 	log.Println("listening on", port)
