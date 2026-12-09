@@ -2,37 +2,92 @@
 <html lang="en">
 <head>
     {{template "head"}}
-    <title>Quote Dropper</title>
-    <meta name="description" content="The quote collection behind the Quote Droplet apps.">
+    {{template "seo" .Meta}}
 </head>
 <body>
     {{template "header" "home"}}
 
     <main>
         <div class="wrap">
+            <section class="intro">
+                <p class="eyebrow">Free for iPhone, iPad and Mac</p>
+                <h1 class="page-title">Quote Droplet: the daily quote widget</h1>
+                <p class="lede">The free daily quote widget for iPhone, iPad and Mac. Put 570+ hand-picked quotes from Marcus Aurelius, Seneca, Epictetus and more on your home screen, or scroll them instead of social media.</p>
+                <a class="badge" href="{{.AppStoreURL}}"><img src="{{.BadgeURL}}" alt="Download on the App Store" width="150" height="50"></a>
+            </section>
+
             <section class="hero" aria-live="polite">
                 <p class="eyebrow">A quote for right now</p>
-                <p class="hero-quote" id="heroQuote">&nbsp;</p>
-                <p class="hero-author" id="heroAuthor">&nbsp;</p>
+                <p class="hero-quote" id="heroQuote">&ldquo;{{.HeroText}}&rdquo;</p>
+                <p class="hero-author" id="heroAuthor">{{if isAuthorValid .HeroAuthor}}{{.HeroAuthor}}{{else}}&nbsp;{{end}}</p>
                 <div class="hero-actions">
                     <button type="button" class="btn" id="nextQuote">Another quote</button>
-                    <a href="/quotes" class="btn secondary" id="browseAll">Browse all quotes</a>
+                    <a href="/quotes" class="btn secondary" id="browseAll">Browse all {{.Total}} quotes</a>
                 </div>
             </section>
 
             <section class="block">
-                <h2 class="section-title">Browse by category</h2>
+                <h2 class="section-title">The iPhone and iPad app</h2>
+                <p class="section-sub">Widgets, a daily notification, a quote feed, search and saved quotes.</p>
+                <div class="gallery">
+                    {{range .IOSShots}}<img src="/templates/images/screenshots/{{.}}.jpg" alt="Quote Droplet quote widget and app on iPhone" width="256" height="554" loading="lazy">{{end}}
+                </div>
+            </section>
+
+            <section class="block">
+                <h2 class="section-title">Features</h2>
+                <div class="features">
+                    {{range .Features}}
+                    <div class="feature">
+                        <h3>{{.Title}}</h3>
+                        <p>{{.Text}}</p>
+                    </div>
+                    {{end}}
+                </div>
+            </section>
+
+            <section class="block">
+                <h2 class="section-title">A convenient Mac app</h2>
+                <p class="section-sub">A quote in your menu bar, refreshed on the schedule you pick, plus a desktop widget (macOS 14 or later). Same App Store listing as iPhone and iPad.</p>
+                <div class="gallery mac">
+                    {{range .MacShots}}<img src="/templates/images/screenshots/{{.}}.jpg" alt="Quote Droplet menu bar quote and desktop widget on Mac" width="320" height="320" loading="lazy">{{end}}
+                </div>
+            </section>
+
+            <section class="block">
+                <h2 class="section-title">Browse quotes by topic</h2>
                 <p class="section-sub">Every quote is reviewed before it shows up here or in the apps.</p>
                 <div class="chips">
-                    <a class="chip" href="/quotes?classification=wisdom">Wisdom</a>
-                    <a class="chip" href="/quotes?classification=motivation">Motivation</a>
-                    <a class="chip" href="/quotes?classification=discipline">Discipline</a>
-                    <a class="chip" href="/quotes?classification=philosophy">Philosophy</a>
-                    <a class="chip" href="/quotes?classification=inspiration">Inspiration</a>
-                    <a class="chip" href="/quotes?classification=upliftment">Upliftment</a>
-                    <a class="chip" href="/quotes?classification=love">Love</a>
-                    <a class="chip" href="/quotes?maxLength=100">Short (100 characters or less)</a>
+                    {{range .Topics}}<a class="chip" href="{{.Href}}">{{.Label}}</a>{{end}}
+                    <a class="chip" href="/topics">All topics</a>
                 </div>
+            </section>
+
+            {{if .Authors}}
+            <section class="block">
+                <h2 class="section-title">Browse quotes by author</h2>
+                <div class="chips">
+                    {{range .Authors}}<a class="chip" href="{{.Href}}">{{.Label}}</a>{{end}}
+                    <a class="chip" href="/authors">All authors</a>
+                </div>
+            </section>
+            {{end}}
+
+            <section class="block" id="faq">
+                <h2 class="section-title">Frequently asked questions</h2>
+                <div class="faq">
+                    {{range .FAQs}}
+                    <div class="faq-item">
+                        <h3>{{.Question}}</h3>
+                        <p>{{.Answer}}</p>
+                    </div>
+                    {{end}}
+                </div>
+            </section>
+
+            <section class="block">
+                <h2 class="section-title">Why Quote Droplet?</h2>
+                <p class="prose">I genuinely love quotes, and I even had about 100 of them up on my dorm room wall during my first year of university. Now, I'm sharing that passion, so you can have these powerful words on hand whenever you need them.</p>
             </section>
 
             <section class="block">
@@ -41,26 +96,7 @@
                 <div class="hero-actions">
                     <a href="/submit-quote" class="btn">Submit a quote</a>
                     <a href="/submit-feedback" class="btn secondary">Send feedback</a>
-                </div>
-            </section>
-
-
-            <section class="block">
-                <h2 class="section-title">The apps</h2>
-                <p class="section-sub">Quote Droplet puts these quotes on your home screen, lock screen and menu bar.</p>
-                <div class="apps">
-                    <a class="app" href="https://apps.apple.com/app/id6455084603">
-                        <p class="app-name">Quote Droplet for iPhone and iPad</p>
-                        <p class="app-desc">Widgets, daily notifications, search and saved quotes.</p>
-                    </a>
-                    <a class="app" href="https://apps.apple.com/app/id6455084603">
-                        <p class="app-name">Quote Droplet for Mac</p>
-                        <p class="app-desc">A quote in your menu bar, refreshed on your schedule.</p>
-                    </a>
-                    <a class="app" href="https://github.com/Daggerpov/Quote-Droplet-iOS">
-                        <p class="app-name">Source code</p>
-                        <p class="app-desc">The iOS, Mac and Android code is all on GitHub.</p>
-                    </a>
+                    <a href="{{.GithubURL}}" class="btn secondary">Source code</a>
                 </div>
             </section>
         </div>
@@ -68,27 +104,35 @@
 
     {{template "footer"}}
 
+    {{.SeedJSON}}
     <script>
         (function () {
             const quoteEl = document.getElementById('heroQuote');
             const authorEl = document.getElementById('heroAuthor');
             const browseAll = document.getElementById('browseAll');
             const invalidAuthors = ['', 'unknown author', 'null', 'unknown'];
+            let seeds = [];
+            try {
+                const el = document.getElementById('seedQuotes');
+                if (el) seeds = JSON.parse(el.textContent);
+            } catch (e) {}
 
             function showQuote(q) {
                 quoteEl.textContent = '“' + q.text.trim() + '”';
                 const author = (q.author || '').trim();
-                authorEl.textContent = invalidAuthors.includes(author.toLowerCase()) ? ' ' : author;
+                authorEl.textContent = invalidAuthors.includes(author.toLowerCase()) ? ' ' : author;
+            }
+
+            function fromSeeds() {
+                if (!seeds.length) return;
+                showQuote(seeds[Math.floor(Math.random() * seeds.length)]);
             }
 
             function loadQuote() {
                 fetch('/quotes/random?maxLength=180', { headers: { Accept: 'application/json' } })
                     .then(r => r.ok ? r.json() : Promise.reject())
                     .then(showQuote)
-                    .catch(() => {
-                        quoteEl.textContent = '“The best way out is always through.”';
-                        authorEl.textContent = 'Robert Frost';
-                    });
+                    .catch(fromSeeds);
             }
 
             fetch('/quotes/count', { headers: { Accept: 'application/json' } })
@@ -97,7 +141,7 @@
                 .catch(() => {});
 
             document.getElementById('nextQuote').addEventListener('click', loadQuote);
-            loadQuote();
+            fromSeeds();
         })();
     </script>
 </body>

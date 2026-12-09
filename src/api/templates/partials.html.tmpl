@@ -5,15 +5,17 @@
     <meta name="theme-color" content="#F6F0E6" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#2F241E" media="(prefers-color-scheme: dark)">
     <link rel="icon" type="image/png" href="/templates/images/small-droplet-icon.png">
-    <link rel="stylesheet" href="/assets/site.css?v=3">
+    <link rel="stylesheet" href="/assets/site.css?v=4">
 {{end}}
 
 {{define "header"}}
 <header class="site-header">
     <div class="wrap">
-        <a href="/" class="brand"><img src="/templates/images/small-droplet-icon.png" alt="">Quote Dropper</a>
+        <a href="/" class="brand"><img src="/templates/images/small-droplet-icon.png" alt="">Quote Droplet</a>
         <nav class="site-nav" aria-label="Main">
-            <a href="/quotes" {{if eq . "quotes"}}aria-current="page"{{end}}>Quotes</a>
+            <a href="/topics" {{if eq . "topics"}}aria-current="page"{{end}}>Topics</a>
+            <a href="/authors" {{if eq . "authors"}}aria-current="page"{{end}}>Authors</a>
+            <a href="/quotes" {{if eq . "quotes"}}aria-current="page"{{end}}>All quotes</a>
             <a href="/submit-quote" {{if eq . "submit"}}aria-current="page"{{end}}>Submit</a>
             <a href="/submit-feedback" {{if eq . "feedback"}}aria-current="page"{{end}}>Feedback</a>
         </nav>
@@ -24,8 +26,51 @@
 {{define "footer"}}
 <footer class="site-footer">
     <div class="wrap">
-        <span>Quote Dropper serves the Quote Droplet apps.</span>
-        <span><a href="https://github.com/Daggerpov/Quote-Dropper">Source on GitHub</a></span>
+        <span>Quote Droplet: a free quote widget for iPhone, iPad and Mac.</span>
+        <span>
+            <a href="https://apps.apple.com/app/id6455084603">App Store</a> &middot;
+            <a href="/topics">Topics</a> &middot;
+            <a href="/authors">Authors</a> &middot;
+            <a href="https://github.com/Daggerpov/Quote-Dropper">Source on GitHub</a>
+        </span>
     </div>
 </footer>
+{{end}}
+
+{{/* Title, description, canonical, Open Graph, Twitter, smart app banner and JSON-LD. Takes a seoMeta. */}}
+{{define "seo"}}
+    <title>{{.Title}}</title>
+    <meta name="description" content="{{.Description}}">
+    <link rel="canonical" href="{{.Canonical}}">
+    {{if .Robots}}<meta name="robots" content="{{.Robots}}">{{else}}<meta name="robots" content="index, follow, max-image-preview:large">{{end}}
+    <meta name="apple-itunes-app" content="app-id=6455084603">
+    <meta property="og:site_name" content="Quote Droplet">
+    <meta property="og:type" content="{{.OGType}}">
+    <meta property="og:title" content="{{.Title}}">
+    <meta property="og:description" content="{{.Description}}">
+    <meta property="og:url" content="{{.Canonical}}">
+    <meta property="og:image" content="{{.Image}}">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="{{.Title}}">
+    <meta name="twitter:description" content="{{.Description}}">
+    <meta name="twitter:image" content="{{.Image}}">
+    {{.JSONLD}}
+{{end}}
+
+{{/* App Store call to action. Takes a ctaData. */}}
+{{define "cta"}}
+<aside class="cta">
+    <div>
+        <p class="cta-title">{{.Heading}}</p>
+        <p class="cta-sub">Quote Droplet is free for iPhone, iPad and Mac.</p>
+    </div>
+    <a href="{{.AppStoreURL}}"><img src="{{.BadgeURL}}" alt="Download on the App Store" width="150" height="50"></a>
+</aside>
+{{end}}
+
+{{/* Breadcrumb trail. Takes a []link; the current page is not listed. */}}
+{{define "crumbs"}}
+<nav class="crumbs" aria-label="Breadcrumb">
+    {{range $i, $c := .}}{{if $i}}<span aria-hidden="true"> / </span>{{end}}<a href="{{$c.Href}}">{{$c.Label}}</a>{{end}}
+</nav>
 {{end}}
