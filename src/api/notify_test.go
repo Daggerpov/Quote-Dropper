@@ -20,7 +20,8 @@ func TestNotifyNewFeedbackPostsEscapedEmailToRelay(t *testing.T) {
 	t.Setenv("MAIL_RELAY_URL", srv.URL)
 	t.Setenv("MAIL_RELAY_SECRET", "s3cret")
 
-	notifyNewFeedback(7, "bug", "", "Widget <script>breaks</script>", true)
+	t.Setenv("PUBLIC_URL", "https://qd.example/")
+	notifyNewFeedback(7, "bug", "", "Widget <script>breaks</script>", "uploads/1700000000_my shot.png")
 
 	if contentType != "application/json" {
 		t.Fatalf("content type = %q", contentType)
@@ -38,6 +39,9 @@ func TestNotifyNewFeedbackPostsEscapedEmailToRelay(t *testing.T) {
 	if strings.Contains(h, "<script>") || !strings.Contains(h, "&lt;script&gt;") || !strings.Contains(h, "Anonymous") {
 		t.Fatalf("html not escaped or missing name: %q", h)
 	}
+	if !strings.Contains(h, `<img src="https://qd.example/uploads/1700000000_my%20shot.png"`) {
+		t.Fatalf("screenshot not inline: %q", h)
+	}
 }
 
 func TestNotifyNewFeedbackFollowsRelayRedirect(t *testing.T) {
@@ -54,7 +58,7 @@ func TestNotifyNewFeedbackFollowsRelayRedirect(t *testing.T) {
 	t.Setenv("MAIL_RELAY_URL", relay.URL)
 	t.Setenv("MAIL_RELAY_SECRET", "s3cret")
 
-	notifyNewFeedback(2, "general", "Sam", "hi", false)
+	notifyNewFeedback(2, "general", "Sam", "hi", "")
 
 	if !final {
 		t.Fatal("did not follow the relay's redirect")
@@ -68,7 +72,7 @@ func TestNotifyNewFeedbackDisabledWithoutConfig(t *testing.T) {
 	for _, env := range [][2]string{{"", ""}, {srv.URL, ""}, {"", "s3cret"}} {
 		t.Setenv("MAIL_RELAY_URL", env[0])
 		t.Setenv("MAIL_RELAY_SECRET", env[1])
-		notifyNewFeedback(1, "general", "x", "y", false)
+		notifyNewFeedback(1, "general", "x", "y", "")
 	}
 	if called {
 		t.Fatal("sent an email without both MAIL_RELAY_URL and MAIL_RELAY_SECRET")
