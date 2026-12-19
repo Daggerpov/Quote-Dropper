@@ -118,6 +118,16 @@ func getMigrations() []Migration {
 				ADD COLUMN IF NOT EXISTS resolution_note TEXT NULL
 			`,
 		},
+		{
+			ID:          8,
+			Name:        "008_add_client_token_to_feedback",
+			Description: "Give each feedback submission a random token the submitting app keeps, so it can look up its own feedback status",
+			SQL: `
+				ALTER TABLE feedback
+				ADD COLUMN IF NOT EXISTS client_token VARCHAR(64) NULL;
+				CREATE INDEX IF NOT EXISTS idx_feedback_client_token ON feedback (client_token)
+			`,
+		},
 	}
 }
 

@@ -41,6 +41,7 @@ func notifyNewFeedback(id int, feedbackType, name, content, imagePath string) {
 		body += fmt.Sprintf("<p><a href=\"%s\"><img src=\"%s\" alt=\"Screenshot\" width=\"320\" "+
 			"style=\"max-width:100%%;height:auto;border:1px solid #ddd;border-radius:8px\"></a></p>", src, src)
 	}
+	body += fmt.Sprintf("<p><a href=\"%s\">Open admin portal</a></p>", html.EscapeString(adminPortalURL))
 	body += fmt.Sprintf("<p style=\"color:#888\">Feedback ID %d</p>", id)
 
 	payload, _ := json.Marshal(map[string]string{
@@ -66,6 +67,9 @@ func notifyNewFeedback(id int, feedbackType, name, content, imagePath string) {
 		log.Println("Feedback email failed: HTTP", resp.StatusCode)
 	}
 }
+
+// adminPortalURL is where Daniel reviews and resolves feedback.
+const adminPortalURL = "https://quote-dropper-production.up.railway.app/admin"
 
 // publicBaseURL is where this service is reachable from outside (PUBLIC_URL, else the production Railway domain).
 func publicBaseURL() string {
