@@ -40,13 +40,13 @@ func adminRequest(r *gin.Engine, method, path, body string) *httptest.ResponseRe
 	return w
 }
 
-var feedbackColumns = []string{"id", "type", "name", "content", "image_path", "created_at", "status", "resolved_at", "resolution_note"}
+var feedbackColumns = []string{"id", "type", "name", "content", "image_path", "created_at", "status", "resolved_at", "resolution_note", "archived_at"}
 
 func TestViewFeedbackFiltersByStatus(t *testing.T) {
 	r, mock := newFeedbackAdminRouter(t)
 	now := time.Now()
-	mock.ExpectQuery(`FROM feedback WHERE status = 'open' ORDER BY`).
-		WillReturnRows(sqlmock.NewRows(feedbackColumns).AddRow(3, "bug", nil, "Crash", nil, now, "open", nil, nil))
+	mock.ExpectQuery(`FROM feedback WHERE status = 'open' AND archived_at IS NULL ORDER BY`).
+		WillReturnRows(sqlmock.NewRows(feedbackColumns).AddRow(3, "bug", nil, "Crash", nil, now, "open", nil, nil, nil))
 
 	w := adminRequest(r, http.MethodGet, "/admin/feedback?status=open", "")
 	if w.Code != http.StatusOK {
@@ -65,10 +65,10 @@ func TestViewFeedbackFiltersByStatus(t *testing.T) {
 func TestViewFeedbackDefaultsToAll(t *testing.T) {
 	r, mock := newFeedbackAdminRouter(t)
 	now := time.Now()
-	mock.ExpectQuery(`FROM feedback ORDER BY created_at DESC`).
+	mock.ExpectQuery(`FROM feedback WHERE archived_at IS NULL ORDER BY created_at DESC`).
 		WillReturnRows(sqlmock.NewRows(feedbackColumns).
-			AddRow(2, "general", "Sam", "Nice", "uploads/a.png", now, "resolved", now, "no action needed").
-			AddRow(1, "general", nil, "Hi", "", now, "open", nil, nil))
+			AddRow(2, "general", "Sam", "Nice", "uploads/a.png", now, "resolved", now, "no action needed", nil).
+			AddRow(1, "general", nil, "Hi", "", now, "open", nil, nil, nil))
 
 	w := adminRequest(r, http.MethodGet, "/admin/feedback", "")
 	if w.Code != http.StatusOK {
@@ -180,9 +180,62 @@ func TestAdminTemplateRendersFeedbackControls(t *testing.T) {
 	if err := tmpl.ExecuteTemplate(&out, "admin.html.tmpl", gin.H{"quotes": []quote{}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"resolveFeedback(", "reopenFeedback(", "feedback-status-filter", "/admin/feedback?status="} {
+	for _, want := range []string{"resolveFeedback(", "reopenFeedback(", "archiveFeedback(", `value="archived"`, "feedback-status-filter", "/admin/feedback?status="} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("admin page missing %q", want)
 		}
+	}
+}
+
+func TestViewFeedbackArchivedFilterAndField(t *testing.T) {
+	r, mock := newFeedbackAdminRouter(t)
+	now := time.Now()
+	mock.ExpectQuery(`FROM feedback WHERE archived_at IS NOT NULL ORDER BY`).
+		WillReturnRows(sqlmock.NewRows(feedbackColumns).AddRow(4, "bug", nil, "Old", nil, now, "resolved", now, nil, now))
+	w := adminRequest(r, http.MethodGet, "/admin/feedback?status=archived", "")
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	var items []map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &items)
+	if len(items) != 1 || items[0]["archived_at"] == nil || items[0]["status"] != "resolved" {
+		t.Fatalf("unexpected items: %v", items)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestArchiveAndUnarchiveFeedback(t *testing.T) {
+	r, mock := newFeedbackAdminRouter(t)
+	mock.ExpectExec(`UPDATE feedback SET archived_at = COALESCE\(archived_at, NOW\(\)\) WHERE id = \$1`).
+		WithArgs(5).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`UPDATE feedback SET archived_at = NULL WHERE id = \$1`).
+		WithArgs(5).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`UPDATE feedback SET archived_at = NULL`).WillReturnResult(sqlmock.NewResult(0, 0))
+	if w := adminRequest(r, http.MethodPost, "/admin/feedback/5/archive", ""); w.Code != http.StatusOK {
+		t.Fatalf("archive: status %d: %s", w.Code, w.Body)
+	}
+	if w := adminRequest(r, http.MethodPost, "/admin/feedback/5/unarchive", ""); w.Code != http.StatusOK {
+		t.Fatalf("unarchive: status %d: %s", w.Code, w.Body)
+	}
+	if w := adminRequest(r, http.MethodPost, "/admin/feedback/99/unarchive", ""); w.Code != http.StatusNotFound {
+		t.Fatalf("missing id: status %d", w.Code)
+	}
+	if w := adminRequest(r, http.MethodPost, "/admin/feedback/abc/archive", ""); w.Code != http.StatusBadRequest {
+		t.Fatalf("bad id: status %d", w.Code)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestArchiveRequiresAuth(t *testing.T) {
+	r, _ := newFeedbackAdminRouter(t)
+	req := httptest.NewRequest(http.MethodPost, "/admin/feedback/5/archive", nil)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("status %d", w.Code)
 	}
 }

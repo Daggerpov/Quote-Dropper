@@ -44,6 +44,8 @@ func AdminRoutes(r *gin.Engine, db *sql.DB) {
 		admin.DELETE("/feedback/:id", handleDeleteFeedback(db))
 		admin.POST("/feedback/:id/resolve", handleResolveFeedback(db))
 		admin.POST("/feedback/:id/reopen", handleReopenFeedback(db))
+		admin.POST("/feedback/:id/archive", handleArchiveFeedback(db, true))
+		admin.POST("/feedback/:id/unarchive", handleArchiveFeedback(db, false))
 
 		// Migration status
 		admin.GET("/migrations", handleViewMigrations(db))
@@ -272,30 +274,33 @@ func handleEditQuote(db *sql.DB) gin.HandlerFunc {
 	}
 }
 
-// feedbackStatusFilter maps the ?status= query value to a WHERE clause. Unknown or empty values mean "all",
-// which keeps the endpoint backward compatible with callers that never pass it.
+// feedbackStatusFilter maps the ?status= query value to a WHERE clause. Unknown values are rejected; empty means "all",
+// which keeps the endpoint backward compatible with callers that never pass it. Archived items only show up
+// under "archived".
 func feedbackStatusFilter(status string) (where string, ok bool) {
 	switch strings.ToLower(strings.TrimSpace(status)) {
 	case "", "all":
-		return "", true
+		return " WHERE archived_at IS NULL", true
 	case "open":
-		return " WHERE status = 'open'", true
+		return " WHERE status = 'open' AND archived_at IS NULL", true
 	case "resolved":
-		return " WHERE status = 'resolved'", true
+		return " WHERE status = 'resolved' AND archived_at IS NULL", true
+	case "archived":
+		return " WHERE archived_at IS NOT NULL", true
 	default:
 		return "", false
 	}
 }
 
-// handleViewFeedback creates a handler for viewing feedback. Optional ?status=open|resolved|all (default all).
+// handleViewFeedback creates a handler for viewing feedback. Optional ?status=open|resolved|archived|all (default all, which excludes archived).
 func handleViewFeedback(db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		where, ok := feedbackStatusFilter(c.Query("status"))
 		if !ok {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "status must be open, resolved or all"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "status must be open, resolved, archived or all"})
 			return
 		}
-		rows, err := db.Query("SELECT id, type, name, content, image_path, created_at, status, resolved_at, resolution_note FROM feedback" + where + " ORDER BY created_at DESC")
+		rows, err := db.Query("SELECT id, type, name, content, image_path, created_at, status, resolved_at, resolution_note, archived_at FROM feedback" + where + " ORDER BY created_at DESC")
 		if err != nil {
 			log.Println("Error fetching feedback:", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch feedback"})
@@ -308,8 +313,8 @@ func handleViewFeedback(db *sql.DB) gin.HandlerFunc {
 		for rows.Next() {
 			var f feedback
 			var name, imagePath, note sql.NullString
-			var resolvedAt sql.NullTime
-			if err := rows.Scan(&f.ID, &f.Type, &name, &f.Content, &imagePath, &f.CreatedAt, &f.Status, &resolvedAt, &note); err != nil {
+			var resolvedAt, archivedAt sql.NullTime
+			if err := rows.Scan(&f.ID, &f.Type, &name, &f.Content, &imagePath, &f.CreatedAt, &f.Status, &resolvedAt, &note, &archivedAt); err != nil {
 				log.Println("Error scanning feedback row:", err)
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to process feedback data"})
 				return
@@ -319,6 +324,10 @@ func handleViewFeedback(db *sql.DB) gin.HandlerFunc {
 			if resolvedAt.Valid {
 				t := resolvedAt.Time
 				f.ResolvedAt = &t
+			}
+			if archivedAt.Valid {
+				t := archivedAt.Time
+				f.ArchivedAt = &t
 			}
 			if note.Valid {
 				n := note.String
@@ -392,6 +401,36 @@ func handleReopenFeedback(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"id": id, "status": "open"})
+	}
+}
+
+// handleArchiveFeedback archives (or unarchives) a submission. Archiving only hides it from the admin lists: status,
+// resolution and what the submitter sees are untouched, and nobody is notified.
+func handleArchiveFeedback(db *sql.DB, archive bool) gin.HandlerFunc {
+	query := "UPDATE feedback SET archived_at = NULL WHERE id = $1"
+	verb := "unarchive"
+	if archive {
+		// COALESCE keeps the original time when archiving twice.
+		query = "UPDATE feedback SET archived_at = COALESCE(archived_at, NOW()) WHERE id = $1"
+		verb = "archive"
+	}
+	return func(c *gin.Context) {
+		id, err := strconv.Atoi(c.Param("id"))
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"message": "Invalid feedback ID."})
+			return
+		}
+		res, err := db.Exec(query, id)
+		if err != nil {
+			log.Printf("Error trying to %s feedback: %v", verb, err)
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"message": "Failed to " + verb + " feedback."})
+			return
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"message": "Feedback not found."})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"id": id, "archived": archive})
 	}
 }
 

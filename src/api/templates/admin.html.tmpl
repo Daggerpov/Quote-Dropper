@@ -287,7 +287,8 @@
                     data.forEach(item => {
                         const li = document.createElement('li');
                         const resolved = item.status === 'resolved';
-                        if (resolved) li.classList.add('feedback-resolved');
+                        const archived = !!item.archived_at;
+                        if (resolved || archived) li.classList.add('feedback-resolved');
                         
                         // Determine type class
                         let typeClass = 'type-general';
@@ -303,12 +304,15 @@
                             <div class="feedback-header">
                                 <span>
                                     <span class="feedback-type ${typeClass}">${capitalizeFirstLetter(item.type)}</span>
-                                    <span class="feedback-status ${resolved ? 'resolved' : ''}">#${item.id} · ${resolved ? 'Resolved' : 'Open'}</span>
+                                    <span class="feedback-status ${resolved ? 'resolved' : ''}">#${item.id} · ${resolved ? 'Resolved' : 'Open'}${archived ? ' · Archived' : ''}</span>
                                 </span>
                                 <span class="feedback-actions">
                                     ${resolved
                                         ? `<button class="reopen" onclick="reopenFeedback(${item.id})">Reopen</button>`
                                         : `<button class="resolve" onclick="resolveFeedback(${item.id})">Resolve</button>`}
+                                    ${archived
+                                        ? `<button class="unarchive" onclick="archiveFeedback(${item.id}, false)">Unarchive</button>`
+                                        : `<button class="archive" onclick="archiveFeedback(${item.id}, true)">Archive</button>`}
                                     <button class="delete" onclick="deleteFeedback(${item.id})">Delete</button>
                                 </span>
                             </div>
@@ -362,6 +366,13 @@
             })
             .then(response => response.ok ? loadFeedback(true) : alert('Failed to resolve feedback'))
             .catch(() => alert('Error resolving feedback'));
+        }
+
+        function archiveFeedback(id, archive) {
+            const action = archive ? 'archive' : 'unarchive';
+            fetch(`/admin/feedback/${id}/${action}`, { method: 'POST' })
+            .then(response => response.ok ? loadFeedback(true) : alert('Failed to ' + action + ' feedback'))
+            .catch(() => alert('Error trying to ' + action + ' feedback'));
         }
 
         function reopenFeedback(id) {
@@ -479,6 +490,7 @@
                 <select id="feedback-status-filter" onchange="loadFeedback(true)">
                     <option value="open" selected>Open</option>
                     <option value="resolved">Resolved</option>
+                    <option value="archived">Archived</option>
                     <option value="all">All</option>
                 </select>
             </label>
