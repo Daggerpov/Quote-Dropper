@@ -49,4 +49,5 @@ type feedback struct {
 	Status         string     `json:"status"`          // open, resolved
 	ResolvedAt     *time.Time `json:"resolved_at"`     // When it was marked resolved (null while open)
 	ResolutionNote *string    `json:"resolution_note"` // What was done about it (null if none)
+	ArchivedAt     *time.Time `json:"archived_at"`     // When an admin archived it (null if not archived)
 }

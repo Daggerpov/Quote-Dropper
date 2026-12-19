@@ -128,6 +128,15 @@ func getMigrations() []Migration {
 				CREATE INDEX IF NOT EXISTS idx_feedback_client_token ON feedback (client_token)
 			`,
 		},
+		{
+			ID:          9,
+			Name:        "009_add_archived_at_to_feedback",
+			Description: "Let admins archive feedback (hide it from the main admin lists without resolving or deleting it)",
+			SQL: `
+				ALTER TABLE feedback
+				ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP NULL
+			`,
+		},
 	}
 }
 
