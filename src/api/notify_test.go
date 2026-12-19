@@ -42,6 +42,9 @@ func TestNotifyNewFeedbackPostsEscapedEmailToRelay(t *testing.T) {
 	if !strings.Contains(h, `<img src="https://qd.example/uploads/1700000000_my%20shot.png"`) {
 		t.Fatalf("screenshot not inline: %q", h)
 	}
+	if !strings.Contains(h, `<a href="https://quote-dropper-production.up.railway.app/admin">Open admin portal</a>`) {
+		t.Fatalf("admin portal link missing: %q", h)
+	}
 }
 
 func TestNotifyNewFeedbackFollowsRelayRedirect(t *testing.T) {
